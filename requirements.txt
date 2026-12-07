@@ -8,3 +8,4 @@ pandas
 numpy
 pillow
 streamlit-webrtc>=0.79.1
+streamlit-arabic-support-wrapper>=1.1

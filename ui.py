@@ -94,7 +94,26 @@ def get_checker(weights=None, device="auto"):
     return Checker(weights or DEFAULT_WEIGHTS, device=device)
 
 
+# arabic_support sets "unicode-bidi: bidi-override" on these elements, which
+# draws every character right to left and so reverses English and numbers
+# ("640 × 480" -> "084 × 046"). "isolate" keeps its right-to-left direction
+# but lets the normal bidi rules order each run of text.
+BIDI_FIX = """
+<style>
+.stMarkdownContainer, .stMarkdown, .stHeadingWithActionElements, .stSelectbox, .stTooltipHoverTarget,
+.stTextInput, .stMultiSelect, input, label, .stAlert, .stTextArea, .stExpander {
+    unicode-bidi: isolate !important;
+}
+</style>
+"""
+
+
 def inject_css():
+    """Arabic alignment from arabic_support, its reversed-text fix, then the
+    app's own layout (sidebar on the right, column order, custom widgets)."""
+    from arabic_support import support_arabic_text
+    support_arabic_text(all=True)
+    st.html(BIDI_FIX)
     st.markdown(CSS, unsafe_allow_html=True)
 
 
