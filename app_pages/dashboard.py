@@ -5,6 +5,7 @@ from datetime import datetime, timedelta
 
 import pandas as pd
 import streamlit as st
+from arabic_support import support_arabic_text
 
 import db
 import settings
@@ -14,6 +15,7 @@ from detector import NAMES
 S = settings.load()
 REQUIRED = settings.required(S)
 PERIODS = {"كل البيانات": None, "اليوم": 0, "آخر ٧ أيام": 7, "آخر ٣٠ يوماً": 30}
+support_arabic_text(all=True)
 
 with st.sidebar:
     st.markdown("**تصفية**")

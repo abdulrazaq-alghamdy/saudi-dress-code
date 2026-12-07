@@ -66,7 +66,7 @@ with st.form(f"settings_{v}", border=False):
 
     st.write("")
     save_col, reset_col, _ = st.columns([1, 1.15, 2.2])
-    saved = save_col.form_submit_button("💾 حفظ الإعدادات", type="primary", width="stretch")
+    saved = save_col.form_submit_button(" حفظ الإعدادات", type="primary", width="stretch")
     reset = reset_col.form_submit_button("استعادة الإعدادات الافتراضية", width="stretch")
 
 if saved:

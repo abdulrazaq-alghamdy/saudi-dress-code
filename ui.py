@@ -13,7 +13,7 @@ import streamlit as st
 RED, GREEN = "#FF4B4B", "#21A366"
 AR_NAMES = {"thobe": "الثوب", "ghutra": "الغترة", "igal": "العقال"}
 AR_LONG = {"thobe": "الثوب", "ghutra": "الغترة / الشماغ", "igal": "العقال"}
-ICONS = {"thobe": "👘", "ghutra": "🧕", "igal": "⭕"}
+ICONS = {"thobe": "", "ghutra": "", "igal": ""}
 
 CSS = """
 <style>
@@ -120,7 +120,7 @@ def inject_css():
 def sidebar(pages, current):
     """Title and page picker in the sidebar, as in the design."""
     with st.sidebar:
-        st.markdown('<div style="font-size:1.2rem;font-weight:700;margin-top:.4rem">🕌 نظام التحقق من الزي السعودي</div>',
+        st.markdown('<div style="font-size:1.2rem;font-weight:700;margin-top:.4rem">نظام التحقق من الزي السعودي</div>',
                     unsafe_allow_html=True)
         st.divider()
         titles = [p.title for p in pages]

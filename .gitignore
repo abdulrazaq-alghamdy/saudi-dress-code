@@ -1,0 +1,12 @@
+env/
+__pycache__/
+# Run outputs stay local, except the evaluation results (labels + model
+# probabilities, no images): the deployed app shows its metrics from them.
+results/*
+!results/eval_*.csv
+*.pyc
+
+# local data, not in git
+data/
+settings.json
+backups/

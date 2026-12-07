@@ -8,9 +8,9 @@ import streamlit as st
 
 import ui
 
-st.set_page_config(page_title="نظام التحقق من الزي السعودي", page_icon="🕌", layout="wide")
-# Arabic alignment: arabic_support's support_arabic_text(all=True), with a fix
-# for its reversed English and numbers; layout: ui.CSS. See ui.inject_css().
+st.set_page_config(page_title="نظام التحقق من الزي السعودي", page_icon="", layout="wide")
+# Right-to-left layout comes from ui.CSS. arabic_support is no longer used: its
+# "unicode-bidi: bidi-override" rule reversed English text and numbers ("Webcam" -> "macbeW").
 ui.inject_css()
 
 pages = [

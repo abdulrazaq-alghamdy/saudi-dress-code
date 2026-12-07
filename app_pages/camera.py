@@ -89,7 +89,7 @@ def show(results, latency, fps=None, people_seen=None):
         ("مطابق / غير مطابق", f'<span style="color:{ui.GREEN}">{ui.ar_digits(good)}</span> / '
                               f'<span style="color:{ui.RED}">{ui.ar_digits(len(results) - good)}</span>',
          "direction:rtl"),
-        ("زمن الاستدلال", f"{latency:.0f} ms", ""),
+        ("زمن الاستجابة", f"{latency:.0f} ms", ""),
     ]), unsafe_allow_html=True)
     log_slot.markdown(ui.log_html(state.decision_log), unsafe_allow_html=True)
 

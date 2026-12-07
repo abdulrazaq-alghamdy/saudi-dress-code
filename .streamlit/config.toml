@@ -1,0 +1,29 @@
+# Light and dark themes for the app. Switch between them from the app menu
+# (⋮ > Settings > Theme). Both use the same red accent as the design.
+
+[theme]
+primaryColor = "#FF4B4B"
+font = "IBM Plex Sans Arabic:https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&display=swap"
+baseRadius = "0.5rem"
+showSidebarBorder = false
+
+[theme.light]
+primaryColor = "#FF4B4B"
+backgroundColor = "#FFFFFF"
+secondaryBackgroundColor = "#F0F2F6"
+textColor = "#31333F"
+
+[theme.light.sidebar]
+backgroundColor = "#F0F2F6"
+
+[theme.dark]
+primaryColor = "#FF4B4B"
+backgroundColor = "#0E1117"
+secondaryBackgroundColor = "#262730"
+textColor = "#FAFAFA"
+
+[theme.dark.sidebar]
+backgroundColor = "#1A1C24"
+
+[browser]
+gatherUsageStats = false
