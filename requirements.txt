@@ -7,3 +7,4 @@ opencv-python
 pandas
 numpy
 pillow
+streamlit-webrtc>=0.79.1

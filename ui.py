@@ -228,18 +228,25 @@ def notes_html(notes):
 
 @st.cache_data(show_spinner=False)
 def list_cameras():
-    """{label: index} for the cameras actually connected. Names come from Windows
-    (in the order Windows lists them); elsewhere the cameras are just numbered."""
+    """{label: index} for the cameras connected to the computer that runs the app.
+    On a cloud server (e.g. Streamlit Cloud) this is empty: there the camera has
+    to come from the visitor's browser. Names come from Windows (in the order
+    Windows lists them); Linux lists /dev/videoN; elsewhere cameras 0 and 1 are offered."""
+    if platform.system() == "Linux":
+        import glob
+        nums = sorted(int(p[len("/dev/video"):]) for p in glob.glob("/dev/video*") if p[len("/dev/video"):].isdigit())
+        return {f"كاميرا {i}": i for i in nums}
     names = []
-    try:
+    if platform.system() == "Windows":
         import subprocess
-        out = subprocess.run(["powershell", "-NoProfile", "-Command",
-                              "Get-PnpDevice -Class Camera,Image -PresentOnly -ErrorAction SilentlyContinue"
-                              " | Select-Object -ExpandProperty FriendlyName"],
-                             capture_output=True, text=True, timeout=10)
-        names = [n.strip() for n in out.stdout.splitlines() if n.strip()]
-    except (OSError, subprocess.SubprocessError):
-        pass
+        try:
+            out = subprocess.run(["powershell", "-NoProfile", "-Command",
+                                  "Get-PnpDevice -Class Camera,Image -PresentOnly -ErrorAction SilentlyContinue"
+                                  " | Select-Object -ExpandProperty FriendlyName"],
+                                 capture_output=True, text=True, timeout=10)
+            names = [n.strip() for n in out.stdout.splitlines() if n.strip()]
+        except (OSError, subprocess.SubprocessError):
+            pass
     if not names:
         return {"كاميرا 0": 0, "كاميرا 1": 1}
     return {f"{n} ({i})": i for i, n in enumerate(names)}

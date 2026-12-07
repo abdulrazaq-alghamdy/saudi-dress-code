@@ -315,6 +315,31 @@ class Pages(unittest.TestCase):
         self.assertIn("الكاميرا المباشرة", at.markdown[1].value)
         self.assertTrue(any("تشغيل الكاميرا" in b.label for b in at.button))
 
+    def test_camera_page_snapshot_source_loads(self):
+        """A browser snapshot works on a server with no camera. (The live browser
+        stream needs a real Streamlit server, so AppTest can't render it.)"""
+        at = app().run()
+        at.switch_page("app_pages/camera.py").run()
+        at.button_group[0].set_value("التقاط صورة").run()
+        self.assertFalse(at.exception)
+        self.assertTrue(any("التقط صورة بالكاميرا" in m.value for m in at.markdown))
+
+
+class Cameras(unittest.TestCase):
+    def test_no_camera_on_a_linux_server(self):
+        """Streamlit Cloud has no /dev/video*: no computer camera is offered."""
+        from unittest import mock
+        ui.list_cameras.clear()
+        try:
+            with mock.patch("platform.system", return_value="Linux"), mock.patch("glob.glob", return_value=[]):
+                self.assertEqual(ui.list_cameras(), {})
+            ui.list_cameras.clear()
+            with mock.patch("platform.system", return_value="Linux"), \
+                    mock.patch("glob.glob", return_value=["/dev/video0", "/dev/video-meta"]):
+                self.assertEqual(ui.list_cameras(), {"كاميرا 0": 0})
+        finally:
+            ui.list_cameras.clear()
+
 
 if __name__ == "__main__":
     unittest.main()
