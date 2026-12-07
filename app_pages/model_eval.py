@@ -22,20 +22,23 @@ with st.sidebar:
     weights = sorted(glob.glob(os.path.join(HERE, "models", "*.pt")))
     weights_name = st.selectbox("إصدار النموذج", [os.path.basename(w) for w in weights],
                                 index=[os.path.basename(w) for w in weights].index(os.path.basename(DEFAULT_WEIGHTS)))
-    refresh = st.button("🔄 إعادة احتساب المقاييس", width="stretch")
+    # Rerunning the model needs the crops, which the deployed app doesn't have.
+    refresh = ev.available() and st.button("🔄 إعادة احتساب المقاييس", width="stretch")
     st.caption("العتبات وقواعد القرار تُضبط من صفحة الإعدادات.")
 split, weights_path = SPLITS[split_name], os.path.join(HERE, "models", weights_name)
 split_label = split_name.split(" (")[0]
 
-if ev.available():
-    if refresh or not os.path.exists(ev.cache_path(split, weights_path)):
-        with st.spinner("جاري تشغيل النموذج على الصور..."):
-            df = ev.predict(ui.get_checker(weights_path, S["device"]), split, weights_path, refresh=True)
-    else:
-        df = ev.predict(None, split, weights_path)  # cached: no model needed
+# With the crops: run the model when asked or when there are no saved results.
+# Without them (deployed app): show the saved results that are in git.
+df = None
+if ev.available() and (refresh or not ev.has_results(split, weights_path)):
+    with st.spinner("جاري تشغيل النموذج على الصور..."):
+        df = ev.predict(ui.get_checker(weights_path, S["device"]), split, weights_path, refresh=True)
+elif ev.has_results(split, weights_path):
+    df = ev.predict(None, split, weights_path)  # cached: no model needed
+if df is not None:
     m = ev.metrics(df, S["thresholds"], REQUIRED)
     base = ev.metrics(df, dict.fromkeys(NAMES, 0.5), REQUIRED)  # deltas: compared with threshold 0.5
-    updated = datetime.fromtimestamp(os.path.getmtime(ev.cache_path(split, weights_path)))
     ui.header("تقييم النموذج", f"نتائج تقييم النموذج على {split_label} — {ui.ar_digits(m['n'])} صورة، "
                                       "٣ مكوّنات (الثوب، الغترة/الشماغ، العقال).")
 else:
@@ -45,8 +48,9 @@ else:
 # ---------------------------------------------------------------------------
 # Model evaluation. Columns run right to left, as in the design.
 # ---------------------------------------------------------------------------
-if not ev.available():
-    st.warning("بيانات التقييم غير موجودة في `data/dataset_merged`. لاسترجاعها من تاريخ git شغّل:")
+if df is None:
+    st.warning(f"لا توجد نتائج محفوظة للنموذج `{weights_name}`، وبيانات التقييم غير موجودة في "
+               "`data/dataset_merged`. لاسترجاعها من تاريخ git شغّل:")
     st.code(ev.RESTORE_CMD, language="bash")
 else:
     d, b = m["decision"], base["decision"]
@@ -104,5 +108,9 @@ else:
             st.caption("العناصر التي لم يكتشفها النموذج، حسب النمط")
             st.markdown(ui.dist_html(m["patterns"]), unsafe_allow_html=True)
 
-    st.markdown(f'<div class="foot">آخر تحديث: {updated:%Y-%m-%d %H:%M} · {weights_name} · '
+    # The file's time is when the results were computed only where they were
+    # computed; on a deployed copy it is the time of the git checkout.
+    when = (f"آخر تحديث: {datetime.fromtimestamp(os.path.getmtime(ev.cache_path(split, weights_path))):%Y-%m-%d %H:%M}"
+            if ev.available() else "نتائج محفوظة مسبقاً")
+    st.markdown(f'<div class="foot">{when} · {weights_name} · '
                 'لا يتم تخزين أي صورة أو هوية — تُعرض نتيجة الامتثال فقط</div>', unsafe_allow_html=True)

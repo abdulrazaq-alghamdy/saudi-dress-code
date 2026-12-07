@@ -6,7 +6,10 @@ them from the repository history:
     git archive 22759c9~1 data/dataset_merged/labels.csv data/dataset_merged/images/val data/dataset_merged/images/test | tar -x
 
 predict() runs the model once and caches the probabilities in results/, so
-changing thresholds or rules afterwards only recomputes the metrics.
+changing thresholds or rules afterwards only recomputes the metrics. Those
+results/eval_*.csv files (labels and probabilities, no images) are in git, so
+the deployed app, which has no crops, still shows the metrics. After changing
+the model, rerun it here and commit the new files.
 """
 import os
 
@@ -23,11 +26,17 @@ RESTORE_CMD = ("git archive 22759c9~1 data/dataset_merged/labels.csv data/datase
 
 
 def available():
+    """The labelled crops are here, so the model can be run on them."""
     return os.path.exists(os.path.join(DATA, "labels.csv"))
 
 
 def cache_path(split, weights):
     return os.path.join(CACHE, f"eval_{split}_{os.path.splitext(os.path.basename(weights))[0]}.csv")
+
+
+def has_results(split, weights):
+    """The model's results on this split are saved (they can be shown without the crops)."""
+    return os.path.exists(cache_path(split, weights))
 
 
 def predict(checker, split, weights, refresh=False):

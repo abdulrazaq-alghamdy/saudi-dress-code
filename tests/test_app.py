@@ -278,6 +278,19 @@ class Pages(unittest.TestCase):
         self.assertIn("الدقة الكلية", metrics)
         self.assertTrue(metrics["الدقة الكلية"].endswith("%"))
 
+    @unittest.skipUnless(ev.has_results("test", DEFAULT_WEIGHTS), "no saved evaluation results")
+    def test_model_evaluation_page_from_saved_results_only(self):
+        """The deployed app has no crops: it shows the saved results and can't rerun the model."""
+        from unittest import mock
+        with mock.patch.object(ev, "DATA", os.path.join(TMP, "no-crops")):
+            at = app().run()
+            at.switch_page("app_pages/model_eval.py").run()
+        self.assertFalse(at.exception)
+        metrics = {m.label: m.value for m in at.metric}
+        self.assertTrue(metrics["الدقة الكلية"].endswith("%"))
+        self.assertFalse(any("إعادة احتساب" in b.label for b in at.button))
+        self.assertEqual(len(at.warning), 0)
+
     def test_dashboard_counts_people_from_the_database(self):
         for _ in range(5):  # one tracked person, compliant, in 5 frames
             db.save_frame([dict(OK, track_id="20261206-100000-1")])
