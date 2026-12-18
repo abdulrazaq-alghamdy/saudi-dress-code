@@ -5,6 +5,7 @@
 Every test uses a temporary database and settings file, never the real ones.
 """
 import glob
+import io
 import os
 import sqlite3
 import sys
@@ -18,6 +19,7 @@ TMP = tempfile.mkdtemp()
 os.environ["SDC_DB_PATH"] = os.path.join(TMP, "test.db")  # must be set before db is imported
 os.environ["SDC_SETTINGS_PATH"] = os.path.join(TMP, "settings.json")
 
+import av  # noqa: E402
 import cv2  # noqa: E402
 import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
@@ -29,6 +31,7 @@ import settings  # noqa: E402
 import ui  # noqa: E402
 from detector import DEFAULT_WEIGHTS, Checker, missing_items  # noqa: E402
 from tracker import Tracker  # noqa: E402
+from video import VideoError, VideoReader  # noqa: E402
 
 # A person as returned by Checker.analyse().
 OK = {"box": (0, 0, 10, 10), "probs": [0.98, 0.95, 0.91], "missing": []}
@@ -217,6 +220,66 @@ class Evaluation(unittest.TestCase):
         self.assertEqual((m["decision"]["fn"], m["decision"]["fp"]), (2, 2))
 
 
+def make_video(images, fps=10, fmt="mp4"):
+    """A video file in memory, one frame per image."""
+    buf = io.BytesIO()
+    with av.open(buf, "w", format=fmt) as out:
+        stream = out.add_stream("mpeg4", rate=fps)
+        stream.height, stream.width = images[0].shape[:2]
+        stream.pix_fmt, stream.bit_rate = "yuv420p", 4_000_000
+        for im in images:
+            out.mux(stream.encode(av.VideoFrame.from_ndarray(im, format="bgr24")))
+        out.mux(stream.encode())
+    return buf.getvalue()
+
+
+class Video(unittest.TestCase):
+    """Frames are solid greys that get brighter, so each one can be recognised."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.data = make_video([np.full((240, 320, 3), 10 * i, np.uint8) for i in range(20)])  # 2 s
+
+    def open(self, data=None, **kw):
+        reader = VideoReader(io.BytesIO(data or self.data), **kw)
+        self.addCleanup(reader.close)
+        return reader
+
+    def test_reads_every_frame_then_ends(self):
+        r, times = self.open(), []
+        while (item := r.read()) is not None:
+            times.append(item[0])
+        np.testing.assert_allclose(times, np.arange(20) / 10, atol=1e-3)
+        self.assertAlmostEqual(r.duration, 2.0, places=1)
+
+    def test_skips_to_the_frame_that_is_due(self):
+        t, img = self.open().read(after=0.95)
+        self.assertAlmostEqual(t, 1.0, places=3)
+        self.assertAlmostEqual(img.mean(), 100, delta=4)
+
+    def test_resumes_in_the_middle(self):
+        t, img = self.open(start=1.5).read(after=1.5)
+        self.assertAlmostEqual(t, 1.5, places=3)
+        self.assertAlmostEqual(img.mean(), 150, delta=4)
+
+    def test_large_frames_are_reduced(self):
+        _, img = self.open(max_side=160).read()
+        self.assertEqual(img.shape, (120, 160, 3))
+
+    def test_phone_video_is_turned_upright(self):
+        from types import SimpleNamespace
+        sideways = np.zeros((240, 320, 3), np.uint8)
+        sideways[:, -40:] = 255  # the right edge is the top once turned 90 degrees counterclockwise
+        frame = SimpleNamespace(width=320, height=240, rotation=90, to_ndarray=lambda **kw: sideways)
+        img = self.open()._image(frame)
+        self.assertEqual(img.shape, (320, 240, 3))
+        self.assertTrue((img[:40] == 255).all() and (img[40:] == 0).all())
+
+    def test_file_that_is_not_a_video(self):
+        with self.assertRaises(VideoError):
+            self.open(b"not a video" * 100)
+
+
 class Models(unittest.TestCase):
     """Runs the real YOLOv8n + EfficientNet-B0 on the camera-page design image."""
 
@@ -336,6 +399,47 @@ class Pages(unittest.TestCase):
         at.button_group[0].set_value("التقاط صورة").run()
         self.assertFalse(at.exception)
         self.assertTrue(any("التقط صورة بالكاميرا" in m.value for m in at.markdown))
+
+    def play(self, at, data, name="clip.mp4"):
+        """Choose "upload a video" and play `data` to its end. AppTest 1.67 can't
+        fill a file uploader, so the uploader is replaced by one holding the file."""
+        from unittest import mock
+
+        class Clip(io.BytesIO):
+            file_id = "clip-1"
+        Clip.name = name
+        with mock.patch("streamlit.file_uploader", side_effect=lambda *a, **k: Clip(data)):
+            at.button_group[0].set_value("رفع مقطع").run()
+            self.assertFalse(at.exception)
+            next(b for b in at.button if "تشغيل المقطع" in b.label or "إعادة" in b.label).click().run()
+            self.assertFalse(at.exception)
+        return [b.label for b in at.button]
+
+    def camera_page(self):
+        at = app().run()
+        return at.switch_page("app_pages/camera.py").run()
+
+    def test_uploaded_video_is_checked_and_saved_once(self):
+        photo = cv2.imread(glob.glob(os.path.join(ROOT, "*6.40.42 PM.jpeg"))[0])
+        data = make_video([cv2.resize(photo, (800, 800))] * 25)  # 2.5 s of people standing still
+        at = self.camera_page()
+        self.assertIn("↻ إعادة التشغيل", self.play(at, data))
+        frames, persons = db.load_frames(), db.load_persons()
+        self.assertTrue(1 <= len(frames) <= 3, len(frames))  # one saved frame per second of video
+        self.assertTrue(persons["track_id"].notna().all())
+        self.assertEqual(persons["track_id"].str.rsplit("-", n=1).str[0].nunique(), 1)  # one session
+        # The same people stand still in every frame: they are counted once.
+        self.assertEqual(len(db.unique_people(persons)), frames["persons_count"].max())
+        self.assertTrue(any('class="box"' in m.value for m in at.markdown))  # the last frame stays on screen
+
+        self.play(at, data)  # playing it again shows it again, but saves nothing new
+        self.assertEqual(len(db.load_frames()), len(frames))
+
+    def test_unreadable_video_shows_an_error(self):
+        at = self.camera_page()
+        self.play(at, b"not a video" * 100, "bad.mp4")
+        self.assertIn("bad.mp4: تعذّرت قراءة المقطع", at.error[0].value)
+        self.assertTrue(db.load_frames().empty)
 
 
 class Cameras(unittest.TestCase):

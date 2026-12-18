@@ -41,7 +41,7 @@ def dashboard():
     persons = in_period(db.load_persons(), "captured_at")
     if frames.empty:
         st.info("لا توجد نتائج محفوظة" + ("" if PERIODS[period] is None else " في هذه الفترة")
-                + ". افتح صفحة «الكاميرا المباشرة» وشغّل الكاميرا أو ارفع صورة، وستظهر النتائج هنا.", icon="ℹ️")
+                + ". افتح صفحة «الكاميرا المباشرة» وشغّل الكاميرا أو ارفع صورة أو مقطعاً، وستظهر النتائج هنا.", icon="ℹ️")
         return
     people = db.unique_people(persons)
     total, good = len(people), int(people["is_compliant"].sum())
@@ -110,7 +110,7 @@ def dashboard():
     with left:
         with st.container(border=True):
             ui.card_title("جلسات الكاميرا")
-            st.caption("كل تشغيل للكاميرا جلسة")
+            st.caption("كل تشغيل للكاميرا أو مقطع مرفوع جلسة")
             cam = people[people["session"] != ""]
             if cam.empty:
                 st.markdown('<div class="muted">لا توجد جلسات كاميرا بعد (النتائج من صور مرفوعة فقط).</div>',
